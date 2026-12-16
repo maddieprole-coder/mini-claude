@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mini Claude Chat</title>
+<style>
+  :root {
+    --bg: #faf9f5; --panel: #ffffff; --text: #1f1e1d; --muted: #6b6a66;
+    --border: #e6e3da; --accent: #d97757; --user: #f0eee6; --code: #f5f4ef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1f1e1d; --panel: #2a2927; --text: #ecebe6; --muted: #a09e97;
+            --border: #3a3936; --user: #34332f; --code: #262523; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text);
+         font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+         display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; justify-content: space-between;
+           padding: 12px 20px; border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header h1 span { color: var(--accent); }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
+           background: var(--panel); color: var(--text); padding: 6px 12px; }
+  button:hover { border-color: var(--accent); }
+  main { flex: 1; overflow-y: auto; }
+  #log { max-width: 760px; margin: 0 auto; padding: 24px 20px 12px; }
+  .msg { margin: 0 0 20px; }
+  .msg.user { background: var(--user); padding: 10px 14px; border-radius: 14px;
+              margin-left: auto; width: fit-content; max-width: 85%; white-space: pre-wrap; }
+  .msg.assistant p { margin: 0 0 10px; }
+  .msg.assistant p:last-child { margin-bottom: 0; }
+  .msg.error { color: #c0392b; }
+  .status { color: var(--muted); font-size: 14px; font-style: italic; }
+  pre { background: var(--code); border: 1px solid var(--border); border-radius: 8px;
+        padding: 12px; overflow-x: auto; font-size: 14px; line-height: 1.45; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+  :not(pre) > code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  .empty { text-align: center; color: var(--muted); margin-top: 18vh; }
+  .empty .logo { font-size: 40px; color: var(--accent); }
+  form { max-width: 760px; width: 100%; margin: 0 auto; padding: 12px 20px 20px; }
+  .box { display: flex; gap: 8px; align-items: flex-end; background: var(--panel);
+         border: 1px solid var(--border); border-radius: 16px; padding: 8px 8px 8px 14px; }
+  .box:focus-within { border-color: var(--accent); }
+  textarea { flex: 1; border: 0; outline: 0; resize: none; background: transparent; color: var(--text);
+             font: inherit; max-height: 200px; padding: 6px 0; }
+  #send { background: var(--accent); border-color: var(--accent); color: white; padding: 6px 14px; }
+  #send:disabled { opacity: 0.5; cursor: default; }
+  /* History sidebar */
+  .layout { flex: 1; display: flex; min-height: 0; }
+  .col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #side { width: 340px; border-right: 1px solid var(--border); display: none; flex-direction: column;
+          background: var(--panel); min-height: 0; }
+  #side.open { display: flex; }
+  .side-top { padding: 12px; border-bottom: 1px solid var(--border); }
+  #q { width: 100%; font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+       background: var(--bg); color: var(--text); outline: 0; }
+  #q:focus { border-color: var(--accent); }
+  .tabs { display: flex; gap: 6px; margin-top: 8px; }
+  .tabs button { flex: 1; font-size: 13px; padding: 4px 6px; }
+  .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #results { overflow-y: auto; flex: 1; }
+  .count { color: var(--muted); font-size: 12px; padding: 8px 12px 0; }
+  .item { padding: 10px 12px; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .item:hover, .item.on { background: var(--user); }
+  .item .t { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .meta { color: var(--muted); font-size: 12px; margin: 2px 0; }
+  .item .snip { color: var(--muted); font-size: 13px; line-height: 1.4; max-height: 2.8em; overflow: hidden; }
+  .badge { font-size: 11px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--border); margin-right: 4px; }
+  .badge.code { color: var(--accent); border-color: var(--accent); }
+  .side-empty { padding: 20px; color: var(--muted); font-size: 14px; }
+  .side-empty code { font-size: 12px; }
+  .banner { background: var(--user); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px;
+            margin-bottom: 20px; display: flex; gap: 12px; align-items: center; justify-content: space-between; font-size: 14px; }
+  .banner button { background: var(--accent); border-color: var(--accent); color: #fff; white-space: nowrap; }
+  mark { background: #f5c26b; color: #1f1e1d; border-radius: 3px; padding: 0 1px; }
+  .steps .step { font-style: normal; font-size: 13px; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .steps:not(:empty) { margin-bottom: 10px; }
+  #intPanel { position: absolute; right: 20px; top: 58px; width: 380px; max-height: 70vh; overflow-y: auto; z-index: 10;
+              background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+              box-shadow: 0 8px 30px rgba(0,0,0,.12); padding: 12px; }
+  .int-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+  .int-head .status { font-size: 12px; }
+  .int { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+  .int .name { font-weight: 600; font-size: 14px; }
+  .int .desc { color: var(--muted); font-size: 12px; line-height: 1.35; }
+  .int .state { font-size: 12px; }
+  .int .state.ok { color: #2e8b57; } .int .state.bad { color: #c0392b; }
+  .int button { font-size: 13px; padding: 4px 10px; white-space: nowrap; }
+  .int button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .int-foot { font-size: 12px; margin-top: 8px; font-style: normal; }
+  .hdr-btns { display: flex; gap: 8px; }
+  .hint { color: var(--muted); font-size: 12px; text-align: center; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>✻</span> Mini Claude Chat</h1>
+  <div class="hdr-btns"><button id="intBtn">Integrations</button><button id="histBtn">History</button><button id="new">New chat</button></div>
+</header>
+<div id="intPanel" hidden>
+  <div class="int-head"><b>Integrations</b><span class="status">Chat can look things up. Use Mini Claude Code (npm run code) to make changes.</span></div>
+  <div id="intList"></div>
+  <div class="status int-foot">Add or switch on services in <code>mcp.json</code>, then restart. Web search is always on.</div>
+</div>
+<div class="layout">
+<aside id="side">
+  <div class="side-top">
+    <input id="q" type="search" placeholder="Search old chats and code sessions…" />
+    <div class="tabs">
+      <button data-src="" class="on">All</button>
+      <button data-src="claude.ai">Chats</button>
+      <button data-src="claude-code">Code</button>
+    </div>
+  </div>
+  <div id="results"></div>
+</aside>
+<div class="col">
+<main id="scroller">
+  <div id="log">
+    <div class="empty" id="empty"><div class="logo">✻</div><p>How can I help today?</p></div>
+  </div>
+</main>
+<form id="form">
+  <div class="box">
+    <textarea id="input" rows="1" placeholder="Message Claude…" autofocus></textarea>
+    <button id="send" type="submit">Send</button>
+  </div>
+  <div class="hint">Enter to send · Shift+Enter for a new line</div>
+</form>
+</div>
+</div>
+
+<script>
+const log = document.getElementById("log");
+const scroller = document.getElementById("scroller");
+const input = document.getElementById("input");
+const sendBtn = document.getElementById("send");
+let conversationId = null;
+let busy = false;
+
+// --- Tiny, safe Markdown renderer (escapes HTML first) ---
+const esc = (s) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+function inline(s) {
+  return s
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+}
+function markdown(src) {
+  const parts = esc(src).split(/```/);
+  return parts.map((part, i) => {
+    if (i % 2 === 1) { // code block
+      const nl = part.indexOf("\n");
+      return `<pre><code>${nl >= 0 ? part.slice(nl + 1) : part}</code></pre>`;
+    }
+    return part.split(/\n{2,}/).filter((b) => b.trim()).map((block) => {
+      const lines = block.split("\n");
+      if (lines.every((l) => /^\s*[-*] /.test(l))) return "<ul>" + lines.map((l) => `<li>${inline(l.replace(/^\s*[-*] /, ""))}</li>`).join("") + "</ul>";
+      if (lines.every((l) => /^\s*\d+\. /.test(l))) return "<ol>" + lines.map((l) => `<li>${inline(l.replace(/^\s*\d+\. /, ""))}</li>`).join("") + "</ol>";
+      const h = block.match(/^(#{1,4}) (.*)$/);
+      if (h && lines.length === 1) return `<h${h[1].length + 1}>${inline(h[2])}</h${h[1].length + 1}>`;
+      return `<p>${inline(block).replace(/\n/g, "<br>")}</p>`;
+    }).join("");
+  }).join("");
+}
+
+function addMessage(role, text = "") {
+  document.getElementById("empty")?.remove();
+  const el = document.createElement("div");
+  el.className = `msg ${role}`;
+  if (role === "user") el.textContent = text; else el.innerHTML = text;
+  log.appendChild(el);
+  scroller.scrollTop = scroller.scrollHeight;
+  return el;
+}
+
+// ---------------- Integrations ----------------
+const intPanel = document.getElementById("intPanel");
+const intList = document.getElementById("intList");
+function renderIntegrations(list) {
+  if (!list.length) { intList.innerHTML = '<div class="status">No integrations switched on.</div>'; return; }
+  intList.innerHTML = "";
+  for (const s of list) {
+    const row = document.createElement("div");
+    row.className = "int";
+    const state = s.ok ? `<span class="state ok">● Connected · ${s.tools} tools</span>`
+      : s.needsSignIn ? '<span class="state">Not signed in</span>'
+      : `<span class="state bad">${esc(s.message ?? "Not connected")}</span>`;
+    row.innerHTML = `<div><div class="name">${esc(s.name)}</div><div class="desc">${esc(s.description ?? "")}</div>${state}</div>`;
+    const btn = document.createElement("button");
+    if (s.needsSignIn) { btn.textContent = "Sign in"; btn.className = "primary"; btn.onclick = () => act(s.name, "connect", btn); row.append(btn); }
+    else if (s.signedIn) { btn.textContent = "Sign out"; btn.onclick = () => act(s.name, "signout", btn); row.append(btn); }
+    intList.append(row);
+  }
+}
+async function loadIntegrations() { renderIntegrations(await (await fetch("/api/integrations")).json()); }
+async function act(name, action, btn) {
+  btn.disabled = true;
+  btn.textContent = action === "connect" ? "Finish in browser…" : "Signing out…";
+  const r = await fetch(`/api/integrations/${encodeURIComponent(name)}/${action}`, { method: "POST" });
+  if (!r.ok) alert(await r.text());
+  loadIntegrations();
+}
+document.getElementById("intBtn").addEventListener("click", () => {
+  intPanel.hidden = !intPanel.hidden;
+  if (!intPanel.hidden) loadIntegrations();
+});
+
+// ---------------- History ----------------
+const side = document.getElementById("side");
+const results = document.getElementById("results");
+const q = document.getElementById("q");
+let source = "";
+let viewing = null; // old conversation shown read-only until you continue it
+
+const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "";
+
+async function loadResults() {
+  const params = new URLSearchParams({ q: q.value, source });
+  const hits = await (await fetch("/api/history?" + params)).json();
+  if (!hits.length) {
+    results.innerHTML = q.value
+      ? '<div class="side-empty">No matches.</div>'
+      : '<div class="side-empty">No history imported yet.<br><br>Claude Code sessions on this computer:<br><code>npm run import</code><br><br>claude.ai chats: export them (Settings → Privacy → Export data), then:<br><code>npm run import -- path/to/export.zip</code></div>';
+    return;
+  }
+  results.innerHTML = `<div class="count">${hits.length}${hits.length === 200 ? "+" : ""} conversation${hits.length === 1 ? "" : "s"}</div>` +
+    hits.map((h) => `<div class="item${viewing?.id === h.id ? " on" : ""}" data-id="${esc(h.id)}">
+      <div class="t">${esc(h.title)}</div>
+      <div class="meta"><span class="badge ${h.source === "claude-code" ? "code" : ""}">${h.source === "claude-code" ? "Code" : "Chat"}</span>${esc(h.project ?? "")} ${h.project ? "· " : ""}${fmtDate(h.updatedAt)} · ${h.messageCount} msgs</div>
+      <div class="snip">${esc(h.snippet)}</div></div>`).join("");
+}
+
+function highlight(root, term) {
+  if (!term) return null;
+  const lower = term.toLowerCase();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  let first = null;
+  for (const node of nodes) {
+    const text = node.nodeValue;
+    let i = text.toLowerCase().indexOf(lower);
+    if (i < 0) continue;
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    while (i >= 0) {
+      frag.append(text.slice(last, i));
+      const m = document.createElement("mark");
+      m.textContent = text.slice(i, i + term.length);
+      frag.append(m);
+      first ??= m;
+      last = i + term.length;
+      i = text.toLowerCase().indexOf(lower, last);
+    }
+    frag.append(text.slice(last));
+    node.replaceWith(frag);
+  }
+  return first;
+}
+
+async function openConversation(id) {
+  const conv = await (await fetch("/api/history/" + encodeURIComponent(id))).json();
+  viewing = conv;
+  conversationId = null;
+  log.innerHTML = "";
+  const banner = document.createElement("div");
+  banner.className = "banner";
+  banner.innerHTML = `<span><b>${esc(conv.title)}</b><br>${conv.source === "claude-code" ? "Claude Code session" : "claude.ai chat"} · ${fmtDate(conv.createdAt)}${conv.project ? " · " + esc(conv.project) : ""}</span>`;
+  const btn = document.createElement("button");
+  btn.textContent = "Continue this chat";
+  btn.onclick = () => { input.focus(); input.placeholder = "Reply to continue this chat…"; };
+  banner.append(btn);
+  log.append(banner);
+  for (const m of conv.messages) addMessage(m.role, m.role === "user" ? m.text : markdown(m.text));
+  const first = highlight(log, q.value.trim());
+  (first ?? banner).scrollIntoView({ block: "center" });
+  input.placeholder = "Reply to continue this chat…";
+  loadResults();
+}
+
+async function continueViewing() {
+  const r = await (await fetch(`/api/history/${encodeURIComponent(viewing.id)}/continue`, { method: "POST" })).json();
+  conversationId = r.conversationId;
+  viewing = null;
+}
+
+let searchTimer;
+q.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadResults, 200); });
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  source = b.dataset.src; loadResults();
+}));
+results.addEventListener("click", (e) => { const it = e.target.closest(".item"); if (it) openConversation(it.dataset.id); });
+document.getElementById("histBtn").addEventListener("click", () => {
+  side.classList.toggle("open");
+  if (side.classList.contains("open")) { loadResults(); q.focus(); }
+});
+
+async function sendMessage(text) {
+  if (viewing) {
+    try { await continueViewing(); } catch (err) { addMessage("assistant", "").textContent = "Couldn't continue: " + err.message; return; }
+  }
+  busy = true; sendBtn.disabled = true;
+  addMessage("user", text);
+  const msg = addMessage("assistant", "");
+  const steps = document.createElement("div");
+  steps.className = "steps";
+  const out = document.createElement("div");
+  out.innerHTML = '<span class="status">Thinking…</span>';
+  msg.append(steps, out);
+  let reply = "";
+
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversationId, message: text }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const events = buf.split("\n\n");
+      buf = events.pop();
+      for (const raw of events) {
+        if (!raw.startsWith("data: ")) continue;
+        const ev = JSON.parse(raw.slice(6));
+        if (ev.type === "start") conversationId = ev.conversationId;
+        else if (ev.type === "text") { reply += ev.text; out.innerHTML = markdown(reply); }
+        else if (ev.type === "tool") {
+          const step = document.createElement("div");
+          step.className = "status step";
+          step.textContent = (ev.summary.startsWith("Web search") ? "🔎 " : ev.summary.startsWith("Fetch") ? "🌐 " : "🔌 ") + ev.summary;
+          steps.append(step);
+        }
+        else if (ev.type === "notice") { const n = document.createElement("div"); n.className = "status"; n.textContent = ev.message; steps.append(n); }
+        else if (ev.type === "error") { msg.classList.add("error"); out.textContent = ev.message; }
+        else if (ev.type === "done" && ev.truncated) out.innerHTML += '<p class="status">(reply cut off at the length limit)</p>';
+        const nearBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
+        if (nearBottom) scroller.scrollTop = scroller.scrollHeight;
+      }
+    }
+  } catch (err) {
+    msg.classList.add("error");
+    out.textContent = "Couldn't reach the server: " + err.message;
+  }
+  busy = false; sendBtn.disabled = false; input.focus();
+}
+
+document.getElementById("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text || busy) return;
+  input.value = ""; input.style.height = "auto";
+  sendMessage(text);
+});
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); document.getElementById("form").requestSubmit(); }
+});
+input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = input.scrollHeight + "px"; });
+document.getElementById("new").addEventListener("click", () => {
+  if (conversationId) fetch("/api/reset", { method: "POST", body: JSON.stringify({ conversationId }) });
+  conversationId = null; viewing = null; input.placeholder = "Message Claude…";
+  log.innerHTML = '<div class="empty" id="empty"><div class="logo">✻</div><p>How can I help today?</p></div>';
+  input.focus();
+});
+</script>
+</body>
+</html>

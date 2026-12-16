@@ -1,0 +1,36 @@
+{
+  "name": "mini-claude",
+  "version": "1.0.0",
+  "description": "A mini Claude Code (terminal coding agent) and Claude chat (web) that live in your own repo",
+  "scripts": {
+    "code": "tsx src/cli.ts",
+    "chat": "tsx src/chat-server.ts",
+    "typecheck": "tsc",
+    "start": "tsx src/chat-server.ts",
+    "import": "tsx src/import-history.ts",
+    "connect": "tsx src/connect.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maddieprole-coder/mini-claude.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/maddieprole-coder/mini-claude/issues"
+  },
+  "homepage": "https://github.com/maddieprole-coder/mini-claude#readme",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "fflate": "^0.8.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  },
+  "type": "module"
+}

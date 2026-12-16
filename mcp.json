@@ -1,0 +1,94 @@
+{
+  "mcpServers": {
+    "github": {
+      "description": "Repos, issues, pull requests, code search, Actions. Needs GITHUB_TOKEN in .env.",
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_TOKEN}"
+      }
+    },
+    "gmail": {
+      "description": "Search, read and draft Gmail emails. Needs your own Google sign-in app (see README).",
+      "disabled": true,
+      "url": "https://gmailmcp.googleapis.com/mcp/v1",
+      "oauth": {
+        "clientId": "${GOOGLE_CLIENT_ID}",
+        "clientSecret": "${GOOGLE_CLIENT_SECRET}",
+        "authParams": {
+          "access_type": "offline",
+          "prompt": "consent"
+        }
+      }
+    },
+    "drive": {
+      "description": "Search and read Google Drive files. Needs your own Google sign-in app (see README).",
+      "disabled": true,
+      "url": "https://drivemcp.googleapis.com/mcp/v1",
+      "oauth": {
+        "clientId": "${GOOGLE_CLIENT_ID}",
+        "clientSecret": "${GOOGLE_CLIENT_SECRET}",
+        "authParams": {
+          "access_type": "offline",
+          "prompt": "consent"
+        }
+      }
+    },
+    "linear": {
+      "description": "Linear issues and projects. Sign in with your Linear account.",
+      "disabled": true,
+      "url": "https://mcp.linear.app/mcp",
+      "oauth": true
+    },
+    "notion": {
+      "description": "Search and edit Notion pages. Sign in with your Notion account.",
+      "disabled": true,
+      "url": "https://mcp.notion.com/mcp",
+      "oauth": true
+    },
+    "sentry": {
+      "description": "Sentry errors and issues. Sign in with your Sentry account.",
+      "disabled": true,
+      "url": "https://mcp.sentry.dev/mcp",
+      "oauth": true
+    },
+    "browser": {
+      "description": "Lets Claude open and click through web pages in a real browser (Playwright).",
+      "disabled": true,
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest",
+        "--headless"
+      ]
+    },
+    "docs": {
+      "description": "Up-to-date documentation for code libraries (Context7). No key needed.",
+      "disabled": true,
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp"
+    },
+    "stripe": {
+      "description": "Payments: customers, invoices, payment links. Needs STRIPE_SECRET_KEY (use a restricted or test key).",
+      "disabled": true,
+      "type": "http",
+      "url": "https://mcp.stripe.com",
+      "headers": {
+        "Authorization": "Bearer ${STRIPE_SECRET_KEY}"
+      }
+    },
+    "supabase": {
+      "description": "Database: tables, SQL, migrations. Needs SUPABASE_ACCESS_TOKEN. Read-only unless you remove --read-only.",
+      "disabled": true,
+      "command": "npx",
+      "args": [
+        "-y",
+        "@supabase/mcp-server-supabase@latest",
+        "--read-only"
+      ],
+      "env": {
+        "SUPABASE_ACCESS_TOKEN": "${SUPABASE_ACCESS_TOKEN}"
+      }
+    }
+  }
+}
