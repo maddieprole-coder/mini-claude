@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mini AI (runs on your computer)</title>
+<meta name="claude:search" content="Free AI chat and coding assistant that runs inside your web browser. No API key, no account, works offline after the first download.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --ground: #1a0f1f; --panel: #22152a; --raise: #2c1d36; --line: #3b2a47;
+    --text: #ffffff; --soft: #cbbfd6; --dusk: #8f7aa8; --rose: #ff8fa3; --rose-ink: #2a0d16; --danger: #ff6b6b;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--ground); color: var(--text); font: 15px/1.55 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; overflow: hidden; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  #side { width: 280px; flex: none; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .brand { padding: 18px 18px 4px; font: 300 24px/1.1 "Inter Tight", Inter, sans-serif; }
+  .brand b { font-weight: 500; color: var(--rose); }
+  .tag { padding: 0 18px 12px; color: var(--dusk); font-size: 12.5px; }
+  .modes { display: flex; margin: 0 14px 10px; background: var(--ground); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .modes button { flex: 1; border: 0; background: none; border-radius: 8px; padding: 7px; color: var(--soft); font-weight: 500; }
+  .modes button.on { background: var(--rose); color: var(--rose-ink); }
+  #newChat { margin: 0 14px 10px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--rose); background: transparent; color: var(--rose); font-weight: 500; text-align: left; }
+  #newChat:hover { background: rgba(255,143,163,.1); }
+  #search { margin: 0 14px 8px; padding: 8px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--ground); outline: none; }
+  #search::placeholder { color: var(--dusk); }
+  #list { flex: 1; overflow: auto; padding: 4px 8px 12px; min-height: 0; }
+  .item { display: flex; gap: 6px; padding: 8px 10px; border-radius: 9px; cursor: pointer; }
+  .item:hover, .item.on { background: var(--raise); }
+  .item.on { box-shadow: inset 2px 0 0 var(--rose); }
+  .item .t { flex: 1; min-width: 0; }
+  .item .title, .item .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .title { font-size: 14px; }
+  .item .meta { color: var(--dusk); font-size: 12px; }
+  .item mark { background: rgba(255,143,163,.25); color: var(--text); border-radius: 3px; }
+  .item .del { border: 0; background: none; color: var(--dusk); font-size: 13px; opacity: 0; }
+  .item:hover .del, .item .del:focus-visible { opacity: 1; }
+  .item .del:hover { color: var(--danger); }
+  .note { color: var(--dusk); font-size: 13px; padding: 10px; }
+
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  #top { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  #menuBtn { display: none; border: 1px solid var(--line); background: none; border-radius: 8px; padding: 4px 10px; }
+  #title { flex: 1; min-width: 120px; font: 300 18px "Inter Tight", Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #model { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; max-width: 100%; }
+  #status { width: 100%; font-size: 12.5px; color: var(--dusk); }
+  .bar { height: 4px; background: var(--raise); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--rose); transition: width .2s; }
+
+  #scroll { flex: 1; overflow: auto; min-height: 0; }
+  #msgs { max-width: 800px; margin: 0 auto; padding: 22px 18px 30px; }
+  .msg { margin: 0 0 22px; }
+  .who { font-size: 12px; color: var(--dusk); margin-bottom: 4px; letter-spacing: .04em; text-transform: uppercase; }
+  .user .body { background: var(--raise); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; white-space: pre-wrap; word-wrap: break-word; }
+  .bot .body p { margin: 0 0 10px; white-space: pre-wrap; word-wrap: break-word; }
+  .body code { background: var(--raise); padding: 1px 5px; border-radius: 5px; font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .code { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 10px; overflow: hidden; background: #120a16; }
+  .code .head { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 4px 12px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 12px; color: var(--dusk); }
+  .code .head button { border: 1px solid var(--line); background: none; border-radius: 6px; padding: 2px 10px; font-size: 12px; color: var(--soft); }
+  .code pre { margin: 0; padding: 12px 14px; overflow: auto; }
+  .code pre code { background: none; padding: 0; white-space: pre; }
+  .body h3 { font: 500 16px "Inter Tight", Inter, sans-serif; margin: 14px 0 6px; }
+  .wait { color: var(--dusk); font-style: italic; }
+  .err { color: var(--danger); font-size: 13px; }
+
+  .empty { text-align: center; padding: 10vh 10px 0; }
+  .empty h1 { font: 300 32px/1.15 "Inter Tight", Inter, sans-serif; margin: 0 0 10px; }
+  .empty p { color: var(--soft); max-width: 480px; margin: 0 auto 20px; }
+  .ideas { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 580px; margin: 0 auto; }
+  .ideas button { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 7px 14px; font-size: 13.5px; color: var(--soft); }
+  .ideas button:hover { border-color: var(--rose); color: var(--text); }
+  .warn { max-width: 520px; margin: 0 auto 18px; padding: 12px 14px; border: 1px solid var(--danger); border-radius: 12px; color: var(--soft); text-align: left; font-size: 14px; }
+
+  #composer { border-top: 1px solid var(--line); padding: 12px 18px 14px; }
+  .box { max-width: 800px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px 8px 8px 14px; }
+  .box:focus-within { border-color: var(--dusk); }
+  #input { flex: 1; resize: none; border: 0; background: transparent; outline: none; max-height: 220px; padding: 4px 0; }
+  #input::placeholder { color: var(--dusk); }
+  #send, #stop { border: 0; border-radius: 10px; padding: 8px 16px; font-weight: 600; }
+  #send { background: var(--rose); color: var(--rose-ink); }
+  #send:disabled { opacity: .45; cursor: default; }
+  #stop { background: var(--raise); border: 1px solid var(--line); }
+  .fine { max-width: 800px; margin: 6px auto 0; font-size: 12px; color: var(--dusk); }
+
+  #dlgBack { position: fixed; inset: 0; background: rgba(10,4,12,.7); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+  #dlg { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; width: 100%; max-width: 420px; }
+  #dlg h2 { font: 300 22px "Inter Tight", Inter, sans-serif; margin: 0 0 8px; }
+  #dlgText { color: var(--soft); }
+  .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .btns button { border-radius: 10px; padding: 8px 16px; border: 1px solid var(--line); background: var(--raise); }
+  .btns .yes { background: var(--rose); color: var(--rose-ink); border-color: var(--rose); font-weight: 600; }
+
+  @media (max-width: 720px) {
+    #side { position: fixed; z-index: 10; inset: 0 auto 0 0; transform: translateX(-100%); transition: transform .2s; box-shadow: 0 0 40px rgba(0,0,0,.5); }
+    body.sideOpen #side { transform: none; }
+    #menuBtn { display: inline-block; }
+    #msgs { padding: 16px 12px 24px; }
+    #composer { padding: 10px; }
+  }
+</style>
+</head>
+<body>
+<aside id="side" aria-label="Saved chats">
+  <div class="brand">Mini <b>AI</b></div>
+  <div class="tag">Runs on your computer. No key, no account.</div>
+  <div class="modes" role="tablist">
+    <button type="button" id="modeChat" class="on" role="tab">Chat</button>
+    <button type="button" id="modeCode" role="tab">Code</button>
+  </div>
+  <button id="newChat" type="button">+ New chat</button>
+  <input id="search" type="search" placeholder="Search saved chats" aria-label="Search saved chats">
+  <div id="list"></div>
+</aside>
+
+<main id="main">
+  <div id="top">
+    <button id="menuBtn" type="button">Chats</button>
+    <div id="title">New chat</div>
+    <select id="model" aria-label="AI model"></select>
+    <div id="status" hidden><span id="statusText"></span><div class="bar"><i id="barFill"></i></div></div>
+  </div>
+  <div id="scroll"><div id="msgs"></div></div>
+  <div id="composer">
+    <div class="box">
+      <textarea id="input" rows="1" placeholder="Message the AI" aria-label="Message"></textarea>
+      <button id="stop" type="button" hidden>Stop</button>
+      <button id="send" type="button" disabled>Send</button>
+    </div>
+    <div class="fine">Small free models make mistakes. Check important answers and test code before using it.</div>
+  </div>
+</main>
+
+<div id="dlgBack" hidden>
+  <div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <h2 id="dlgTitle"></h2>
+    <div id="dlgText"></div>
+    <div class="btns"><button type="button" id="dlgNo">Cancel</button><button type="button" id="dlgYes" class="yes">OK</button></div>
+  </div>
+</div>
+
+<script type="module">
+{
+  // ---------- Settings you can change ----------
+  const MODES = {
+    chat: {
+      label: "Chat",
+      system: "You are a friendly, helpful assistant. Answer clearly and simply. Keep answers short unless asked for detail.",
+      models: [
+        { id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", name: "Chat · Small (about 1 GB download)" },
+        { id: "Qwen2.5-3B-Instruct-q4f16_1-MLC", name: "Chat · Better (about 2 GB download)" },
+        { id: "Llama-3.2-3B-Instruct-q4f16_1-MLC", name: "Chat · Llama 3B (about 2 GB download)" },
+      ],
+      ideas: ["Explain how the internet works simply", "Help me plan my week", "Write a friendly thank-you message", "Give me 5 dinner ideas"],
+      hello: "Ask anything. The AI runs inside this browser, so your messages never leave your computer.",
+    },
+    code: {
+      label: "Code",
+      system: "You are an expert programming assistant. Write correct, complete, runnable code inside fenced code blocks that name the language. Explain briefly what the code does and how to run it. If something is unclear, make a sensible choice and say so.",
+      models: [
+        { id: "Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC", name: "Code · Small (about 1 GB download)" },
+        { id: "Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC", name: "Code · Better (about 2 GB download)" },
+        { id: "Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC", name: "Code · Best (about 5 GB, needs a strong computer)" },
+      ],
+      ideas: ["Write a Python script that renames files", "Make an HTML page with a contact form", "Explain what this error means", "Write a JavaScript function to sort by date"],
+      hello: "Ask for code, paste code to fix, or paste an error to explain.",
+    },
+  };
+  const LIB = "https://esm.run/@mlc-ai/web-llm@0.2.89";
+  const STORE = "mini-ai.chats.v1";
+  const MAX_CONTEXT_CHARS = 9000;   // small models have short memories
+
+  // ---------- Helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+  let mode = "chat";
+  let chats = load();
+  let current = blank();
+  let engine = null, loadedModel = null, loadingPromise = null, webllm = null;
+  let busy = false, stopped = false;
+
+  function blank() { return { id: null, mode, title: "", messages: [], updated: 0 }; }
+  function load() { try { return JSON.parse(localStorage.getItem(STORE) || "[]"); } catch { return []; } }
+  function persist() {
+    try { localStorage.setItem(STORE, JSON.stringify(chats)); }
+    catch { status("Couldn't save: browser storage is full. Delete some old chats."); }
+  }
+  function pickedModel() {
+    try { return localStorage.getItem("mini-ai.model." + mode) || MODES[mode].models[0].id; } catch { return MODES[mode].models[0].id; }
+  }
+
+  // ---------- Dialog ----------
+  function confirmBox(title, text, yes) {
+    return new Promise((res) => {
+      $("dlgTitle").textContent = title; $("dlgText").textContent = text; $("dlgYes").textContent = yes;
+      $("dlgBack").hidden = false; $("dlgYes").focus();
+      const done = (v) => { $("dlgBack").hidden = true; document.removeEventListener("keydown", key); res(v); };
+      const key = (e) => { if (e.key === "Escape") done(false); };
+      document.addEventListener("keydown", key);
+      $("dlgYes").onclick = () => done(true); $("dlgNo").onclick = () => done(false);
+    });
+  }
+
+  // ---------- Status bar ----------
+  function status(text, progress) {
+    $("status").hidden = !text;
+    $("statusText").textContent = text || "";
+    $("barFill").parentElement.hidden = progress == null;
+    if (progress != null) $("barFill").style.width = Math.round(progress * 100) + "%";
+  }
+
+  // ---------- Rendering (text nodes only) ----------
+  function inline(parent, text) {
+    const re = /(\*\*[^*\n]+\*\*|`[^`\n]+`)/g; let last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) parent.append(text.slice(last, m.index));
+      parent.append(m[0][0] === "`" ? el("code", null, m[0].slice(1, -1)) : el("strong", null, m[0].slice(2, -2)));
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) parent.append(text.slice(last));
+  }
+  function codeBlock(lang, code) {
+    const box = el("div", "code"), head = el("div", "head"), copy = el("button", null, "Copy");
+    copy.type = "button";
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(code); copy.textContent = "Copied"; }
+      catch { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); copy.textContent = "Selected"; }
+      setTimeout(() => (copy.textContent = "Copy"), 1500);
+    };
+    head.append(el("span", null, lang || "code"), copy);
+    const pre = el("pre"); pre.append(el("code", null, code));
+    box.append(head, pre); return box;
+  }
+  function render(node, text) {
+    node.replaceChildren();
+    text.split("```").forEach((part, i) => {
+      if (i % 2) {
+        const nl = part.indexOf("\n");
+        const first = nl >= 0 ? part.slice(0, nl).trim() : "";
+        const isLang = /^[\w+#.-]*$/.test(first);
+        node.append(codeBlock(isLang ? first : "", (isLang && nl >= 0 ? part.slice(nl + 1) : part).replace(/\n$/, "")));
+      } else {
+        for (const para of part.split(/\n{2,}/)) {
+          if (!para.trim()) continue;
+          const h = para.match(/^#{1,4}\s+(.*)$/);
+          if (h && !para.includes("\n")) { const n = el("h3"); inline(n, h[1]); node.append(n); continue; }
+          const p = el("p"); inline(p, para.replace(/^\n+|\n+$/g, "")); node.append(p);
+        }
+      }
+    });
+  }
+  function addMsg(role, text) {
+    const w = el("div", "msg " + (role === "user" ? "user" : "bot"));
+    w.append(el("div", "who", role === "user" ? "You" : MODES[current.mode].label + " AI"));
+    const body = el("div", "body");
+    if (role === "user") body.textContent = text; else if (text) render(body, text);
+    w.append(body); $("msgs").append(w);
+    return body;
+  }
+  const scrollDown = () => { const s = $("scroll"); s.scrollTop = s.scrollHeight; };
+
+  function renderEmpty() {
+    const m = MODES[mode], e = el("div", "empty");
+    if (!navigator.gpu) {
+      const w = el("div", "warn");
+      w.textContent = "This browser can't run the AI. Open this page in a recent Chrome or Edge on a laptop or desktop. Safari and most phones won't work yet.";
+      e.append(w);
+    }
+    e.append(el("h1", null, mode === "code" ? "What are we building?" : "What can I help with?"));
+    e.append(el("p", null, m.hello + " The first message downloads the AI once; after that it starts quickly and works offline."));
+    const ideas = el("div", "ideas");
+    for (const t of m.ideas) { const b = el("button", null, t); b.type = "button"; b.onclick = () => { $("input").value = t; sizeInput(); updateButtons(); $("input").focus(); }; ideas.append(b); }
+    e.append(ideas); $("msgs").append(e);
+  }
+  function renderChat() {
+    $("msgs").replaceChildren();
+    $("title").textContent = current.title || "New chat";
+    if (!current.messages.length) renderEmpty();
+    for (const m of current.messages) addMsg(m.role, m.content);
+    scrollDown(); renderList();
+  }
+
+  function highlight(parent, text, q) {
+    const i = q ? text.toLowerCase().indexOf(q) : -1;
+    if (i < 0) { parent.append(text); return; }
+    parent.append(text.slice(0, i), el("mark", null, text.slice(i, i + q.length)), text.slice(i + q.length));
+  }
+  function renderList() {
+    const q = $("search").value.trim().toLowerCase();
+    const rows = [];
+    for (const c of [...chats].sort((a, b) => b.updated - a.updated)) {
+      if (c.mode !== mode) continue;
+      let snippet = "";
+      if (q) {
+        const hit = c.messages.find((m) => m.content.toLowerCase().includes(q));
+        if (!c.title.toLowerCase().includes(q) && !hit) continue;
+        if (hit) { const i = hit.content.toLowerCase().indexOf(q); snippet = (i > 30 ? "…" : "") + hit.content.slice(Math.max(0, i - 30), i + q.length + 50).replace(/\s+/g, " "); }
+      }
+      const row = el("div", "item" + (c.id === current.id ? " on" : "")); row.tabIndex = 0;
+      const t = el("div", "t"), title = el("div", "title"), meta = el("div", "meta");
+      highlight(title, c.title || "Untitled", q);
+      if (snippet) highlight(meta, snippet, q); else meta.textContent = new Date(c.updated).toLocaleDateString([], { day: "numeric", month: "short" }) + " · " + c.messages.length + " messages";
+      t.append(title, meta);
+      const del = el("button", "del", "Delete"); del.type = "button";
+      del.onclick = async (e) => {
+        e.stopPropagation();
+        if (!(await confirmBox("Delete this chat?", c.title || "Untitled", "Delete"))) return;
+        chats = chats.filter((x) => x.id !== c.id); persist();
+        if (current.id === c.id) newChat(); else renderList();
+      };
+      const open = () => { if (busy) return; current = JSON.parse(JSON.stringify(c)); renderChat(); document.body.classList.remove("sideOpen"); };
+      row.onclick = open; row.onkeydown = (e) => { if (e.key === "Enter") open(); };
+      row.append(t, del); rows.push(row);
+    }
+    $("list").replaceChildren(...(rows.length ? rows : [el("div", "note", q ? "No chats match that." : "No saved chats yet.")]));
+  }
+
+  function saveCurrent() {
+    if (!current.messages.length) return;
+    if (!current.id) current.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    current.updated = Date.now();
+    chats = chats.filter((c) => c.id !== current.id);
+    chats.push(JSON.parse(JSON.stringify(current)));
+    persist();
+  }
+
+  // ---------- The AI ----------
+  async function ensureModel() {
+    const want = pickedModel();
+    if (engine && loadedModel === want) return engine;
+    if (loadingPromise) await loadingPromise.catch(() => {});
+    if (engine && loadedModel === want) return engine;
+    loadingPromise = (async () => {
+      if (!navigator.gpu) throw new Error("no-webgpu");
+      status("Getting the AI ready…", 0);
+      if (!webllm) webllm = await import(LIB);
+      const report = (r) => status(r.text || "Downloading the AI…", r.progress ?? 0);
+      if (!engine) engine = await webllm.CreateMLCEngine(want, { initProgressCallback: report });
+      else { engine.setInitProgressCallback(report); await engine.reload(want); }
+      loadedModel = want;
+      status("");
+    })();
+    try { await loadingPromise; } finally { loadingPromise = null; }
+    return engine;
+  }
+
+  function contextFor() {
+    const msgs = [];
+    let size = 0;
+    for (let i = current.messages.length - 1; i >= 0; i--) {
+      const m = current.messages[i];
+      size += m.content.length;
+      if (size > MAX_CONTEXT_CHARS && msgs.length) break;
+      msgs.unshift({ role: m.role, content: m.content.slice(-MAX_CONTEXT_CHARS) });
+    }
+    return [{ role: "system", content: MODES[current.mode].system }, ...msgs];
+  }
+
+  async function send(text) {
+    if (busy || !text.trim()) return;
+    busy = true; stopped = false; updateButtons();
+    if (!current.messages.length) { $("msgs").replaceChildren(); current.mode = mode; current.title = text.trim().replace(/\s+/g, " ").slice(0, 60); $("title").textContent = current.title; }
+    current.messages.push({ role: "user", content: text });
+    addMsg("user", text);
+    const body = addMsg("assistant", "");
+    body.append(el("div", "wait", "Thinking…"));
+    scrollDown();
+    let reply = "";
+    try {
+      const ai = await ensureModel();
+      if (stopped) throw new Error("stopped");
+      const stream = await ai.chat.completions.create({ messages: contextFor(), stream: true, temperature: current.mode === "code" ? 0.2 : 0.7 });
+      let lastPaint = 0;
+      for await (const chunk of stream) {
+        reply += chunk.choices[0]?.delta?.content || "";
+        if (Date.now() - lastPaint > 60) { render(body, reply); scrollDown(); lastPaint = Date.now(); }
+      }
+      render(body, reply || "(no answer)");
+    } catch (e) {
+      status("");
+      if (reply) render(body, reply); else body.replaceChildren();
+      if (!stopped) {
+        const msg = e && e.message === "no-webgpu"
+          ? "This browser can't run the AI. Use a recent Chrome or Edge on a laptop or desktop."
+          : /memory|device|lost|OutOfMemory/i.test(String(e && e.message)) ? "Your computer ran out of graphics memory. Pick a smaller model at the top and try again."
+          : "Something went wrong: " + (e && e.message ? e.message : e);
+        body.append(el("div", "err", msg));
+      } else if (!reply) body.append(el("div", "wait", "Stopped."));
+    } finally {
+      if (reply) current.messages.push({ role: "assistant", content: reply });
+      saveCurrent();
+      busy = false; updateButtons(); renderList(); scrollDown();
+    }
+  }
+
+  // ---------- Controls ----------
+  function fillModels() {
+    const sel = $("model"); sel.replaceChildren();
+    for (const m of MODES[mode].models) { const o = el("option", null, m.name); o.value = m.id; sel.append(o); }
+    sel.value = pickedModel();
+  }
+  function setMode(m) {
+    if (busy || m === mode) return;
+    mode = m;
+    $("modeChat").classList.toggle("on", m === "chat"); $("modeCode").classList.toggle("on", m === "code");
+    $("input").placeholder = m === "code" ? "Ask for code or paste code here" : "Message the AI";
+    fillModels(); newChat();
+  }
+  function newChat() { if (busy) return; current = blank(); renderChat(); document.body.classList.remove("sideOpen"); $("input").focus(); }
+  function sizeInput() { const i = $("input"); i.style.height = "auto"; i.style.height = Math.min(i.scrollHeight, 220) + "px"; }
+  function updateButtons() { $("send").disabled = busy || !$("input").value.trim(); $("send").hidden = busy; $("stop").hidden = !busy; $("model").disabled = busy; }
+  function go() { const t = $("input").value; if (!t.trim() || busy) return; $("input").value = ""; sizeInput(); send(t); }
+
+  $("input").addEventListener("input", () => { sizeInput(); updateButtons(); });
+  $("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); } });
+  $("send").onclick = go;
+  $("stop").onclick = () => { stopped = true; try { engine && engine.interruptGenerate(); } catch {} };
+  $("newChat").onclick = newChat;
+  $("modeChat").onclick = () => setMode("chat");
+  $("modeCode").onclick = () => setMode("code");
+  $("search").addEventListener("input", renderList);
+  $("menuBtn").onclick = () => document.body.classList.toggle("sideOpen");
+  $("model").onchange = () => { try { localStorage.setItem("mini-ai.model." + mode, $("model").value); } catch {} };
+
+  fillModels();
+  renderChat();
+  updateButtons();
+}
+</script>
+</body>
+</html>
